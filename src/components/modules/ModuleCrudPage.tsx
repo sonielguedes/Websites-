@@ -13,7 +13,7 @@ export function ModuleCrudPage({ module, title }: { module: string; title: strin
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [form, setForm] = useState({ title: "", description: "", status: "ativo" });
+  const [form, setForm] = useState({ title: "", description: "", status: "ativo", upsert: false });
 
   const query = useMemo(() => new URLSearchParams({ page: String(page), pageSize: "10", q, status }).toString(), [page, q, status]);
 
@@ -61,15 +61,17 @@ export function ModuleCrudPage({ module, title }: { module: string; title: strin
     }
     setError("");
     setSuccess("");
-    const res = await fetch(`/api/modules/${module}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    const res = await fetch(`/api/modules/${module}`, { method: "POST", headers: { "Content-Type": "application/json", "x-source": "dashboard-web" }, body: JSON.stringify(form) });
     const json = await parseSafeJson(res);
     if (res.ok && json?.ok) {
-      setForm({ title: "", description: "", status: "ativo" });
-      setSuccess("Registro criado com sucesso.");
+      setForm({ title: "", description: "", status: "ativo", upsert: form.upsert });
+      const upserted = Boolean((json as { meta?: { upserted?: boolean } }).meta?.upserted);
+      setSuccess(upserted ? "Registro existente atualizado (upsert)." : "Registro criado com sucesso.");
       load();
       return;
     }
-    setError("Falha ao criar registro.");
+    const serverError = typeof json?.error === "string" ? json.error : "";
+    setError(serverError || "Falha ao criar registro.");
   }
 
   async function updateStatus(id: string, nextStatus: string) {
@@ -90,7 +92,13 @@ export function ModuleCrudPage({ module, title }: { module: string; title: strin
           <input className="rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 text-sm" placeholder="Titulo" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <input className="rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 text-sm" placeholder="Descricao" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <select className="rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 text-sm" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="ativo">ativo</option><option value="pendente">pendente</option><option value="inativo">inativo</option></select>
-          <button onClick={createItem} className="rounded-lg bg-lime-700/80 px-3 py-2 text-sm font-semibold">Criar</button>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input type="checkbox" checked={form.upsert} onChange={(e) => setForm({ ...form, upsert: e.target.checked })} />
+              Atualizar se ja existir
+            </label>
+            <button onClick={createItem} className="rounded-lg bg-lime-700/80 px-3 py-2 text-sm font-semibold">Criar</button>
+          </div>
         </div>
       </header>
 
